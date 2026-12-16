@@ -1,0 +1,50 @@
+server:
+  port: 8002
+
+spring:
+  datasource:
+    # CEMS DB 를 읽기만 한다. 접속 정보는 환경변수(.env)로 받는다
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:cems}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      read-only: true
+      maximum-pool-size: 3
+      # 계정에 쓰기 권한이 있어도 이 서버의 연결은 조회만 하게 막는다. 오래 걸리는 조회는 30초에 끊는다
+      connection-init-sql: SET default_transaction_read_only = on; SET statement_timeout = '30s'
+
+# RE100 중계거래 통합관제 화면의 대상과 계산 기준
+re100:
+  # 수급 밸런스의 RE 공급 비율. 실제 중계거래가 없어 임의로 정한 값이다
+  supply-ratio: 0.42
+  # 비율을 곱하는 기준. generation = 발전소 공급(현재 출력) × 비율, demand = 산단 집합수요 × 비율
+  supply-basis: ${RE100_SUPPLY_BASIS:generation}
+  # 화면 값 보관 시간(초). 이 시간 안의 요청은 DB 를 다시 읽지 않는다
+  cache-seconds: 30
+  # 당월 누계 중 어제까지의 합계를 다시 계산하는 주기(분)
+  month-cache-minutes: 10
+  # 수요 계측기는 이 시간(분) 안에 새 값이 없으면 장애로 본다
+  demand-fault-minutes: 45
+  # 태양광은 밤에 값이 오지 않으므로 이 시간(시) 안에 새 값이 없을 때 장애로 본다
+  supply-fault-hours: 24
+
+  # 공급: A 발전소 = 서수 6곳 + 서흥 4곳 태양광의 합
+  supply:
+    plant-name: A 발전소
+    device-type: S
+    groups:
+      - complex: 서수농공단지
+        factories: [SG, 우성화학, 늘처음처럼, 발산공업, 공동오폐수처리장, 그린캠]
+      - complex: 서흥농공단지
+        factories: [하이스트, 조영산업, 다복솔식품, 그린우드]
+
+  # 수요: 서수농공단지 RE100 수용가 10곳의 고압 계측기(Z1) 합. 목록 순서가 화면 순서다
+  demand:
+    complex: 서수농공단지
+    device-type: Z1
+    factories: [이성당, 경신, SG, 우성화학, 늘처음처럼, 미광기획, 태영케미칼, 발산공업, 아이앤비산업, 그린캠]
+
+logging:
+  level:
+    root: info

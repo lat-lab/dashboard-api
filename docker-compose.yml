@@ -1,0 +1,37 @@
+# 전북TP RE100 중계거래 통합관제 api (Spring Boot)
+#   DB 는 띄우지 않는다. CEMS DB 에 읽기 전용으로 접속한다.
+#   실행은 `sh run.sh` 로 한다. 접속 정보는 .env 에서 읽는다 (.env.example 참고).
+name: tp-api
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      DB_HOST: ${DB_HOST:?.env 에 DB_HOST 를 넣어 주세요}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-cems}
+      DB_USER: ${DB_USER:?.env 에 DB_USER 를 넣어 주세요}
+      DB_PASSWORD: ${DB_PASSWORD:?.env 에 DB_PASSWORD 를 넣어 주세요}
+      RE100_SUPPLY_BASIS: ${RE100_SUPPLY_BASIS:-generation}
+    ports:
+      # 상태 확인용. 이 컴퓨터 안에서만 열린다 (화면은 tp-web 의 /api 로 호출한다)
+      - "127.0.0.1:${API_PORT:-8002}:8002"
+    networks:
+      default:
+        aliases:
+          # tp-web 의 nginx 가 이 이름으로 찾아온다
+          - tp-api
+    healthcheck:
+      test: ["CMD-SHELL", "(curl -fsS http://localhost:8002/api || wget -qO- http://localhost:8002/api) > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+networks:
+  # tp-web 과 같이 쓰는 도커 네트워크. run.sh 가 없으면 만든다
+  default:
+    name: tp-dashboard
+    external: true
